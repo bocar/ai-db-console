@@ -11,17 +11,17 @@ watch(() => props.result, () => { page.value = 0; });
 const display = (value: unknown) => value == null ? 'NULL' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 </script>
 <template>
-  <section class="result">
-    <div class="result-heading"><h2>执行结果</h2><span v-if="result">{{ result.affected === null ? `${result.rows.length} 行` : `影响 ${result.affected} 行` }}{{ result.truncated ? '（已截断）' : '' }}</span></div>
-    <div v-if="pages > 1" class="actions">
+  <section class="result" aria-label="执行结果">
+    <div class="result-heading"><h2>查询结果</h2><span v-if="result" class="result-meta"><span class="status-dot" aria-hidden="true"></span>{{ result.affected === null ? `${result.rows.length} 行` : `影响 ${result.affected} 行` }}{{ result.truncated ? '（已截断）' : '' }}</span></div>
+    <div v-if="pages > 1" class="actions result-pages">
       <button class="quiet" :disabled="!page" @click="page--">上一页</button>
       <span>{{ page + 1 }} / {{ pages }}</span>
       <button class="quiet" :disabled="page + 1 >= pages" @click="page++">下一页</button>
     </div>
-    <p v-if="evicted"  class="empty">结果已回收，请重新执行查询。</p>
-    <p v-else-if="!result"  class="empty">{{ schema ? '编写 SQL 或从对话载入草稿后执行。' : '请选择一个连接和 Schema。' }}</p>
+    <p v-if="evicted" class="empty">结果已回收，请重新执行查询。</p>
+    <p v-else-if="!result" class="empty">{{ schema ? '编写 SQL 或从对话载入草稿后执行。' : '请选择一个连接和 Schema。' }}</p>
     <p v-else-if="result.operation !== 'SELECT' && !result.columns.length" class="empty">语句执行成功。</p>
-    <div v-if="result?.columns.length" class="table-scroll"><table><thead><tr><th v-for="(col, i) in result.columns" :key="i">{{ col }}</th></tr></thead>
+    <div v-if="result?.columns.length" class="table-scroll" tabindex="0" role="region" aria-label="SQL 执行结果"><table><caption class="visually-hidden">SQL 执行结果</caption><thead><tr><th v-for="(col, i) in result.columns" :key="i" scope="col">{{ col }}</th></tr></thead>
       <tbody><tr v-for="(row, rowIndex) in rows" :key="rowIndex"><td v-for="(cell, i) in row" :key="i">{{ display(cell) }}</td></tr></tbody></table></div>
   </section>
 </template>

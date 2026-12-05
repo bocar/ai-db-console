@@ -69,35 +69,39 @@ async function logout() {
 
 <template>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">▤</span><span>AI DB Console</span></div>
-    <div v-if="status === 'ready'" class="actions">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><span>AI DB Console</span></div>
+    <span v-if="status === 'ready'" class="workspace-badge"><span class="status-dot" aria-hidden="true"></span>{{ desktop ? '桌面工作区' : '管理工作台' }}</span>
+    <p v-if="status === 'ready'" class="topbar-note">结构补全在本地运行，AI 仅读取所选 Schema 的元数据</p>
+    <div v-if="status === 'ready'" class="actions topbar-actions">
       <label class="restore"><input type="checkbox" v-model="restore" @change="persist" />恢复标签页</label>
       <button class="quiet" @click="clearRecovery()">清除恢复记录</button>
+      <button :disabled="writing" v-if="!desktop" class="quiet" @click="logout">退出登录</button>
     </div>
-    <button :disabled="writing" v-if="status === 'ready' && !desktop"  class="quiet" @click="logout">退出登录</button>
   </header>
   <div v-if="error" class="notification" :class="{ error }" role="status">{{ error }}</div>
   <main v-if="status !== 'ready'" class="signin">
     <form v-if="status === 'login'" @submit.prevent="login">
       <h1>登录工作台</h1>
+      <p class="signin-intro">使用管理员密码进入数据库工作台。</p>
       <label>管理员密码<input v-model="loginPassword" type="password" autocomplete="current-password" required /></label>
       <button class="primary">登录</button>
     </form>
     <p v-else>正在打开工作台…</p>
   </main>
   <template v-else>
-    <dialog ref="renameDialog">
+    <dialog ref="renameDialog" aria-labelledby="rename-title">
       <form method="dialog" @submit="editing && newTitle.trim() && (editing.title = newTitle.trim())">
+        <h2 id="rename-title">重命名标签页</h2>
         <label>标签页名称<input v-model="newTitle" autofocus maxlength="48" required /></label>
-        <div class="dialog-actions"><button type="button" class="quiet" @click="renameDialog?.close()">取消</button><button class="primary">确定</button></div>
+        <div class="dialog-actions"><button type="button" class="quiet" @click="renameDialog?.close()">取消</button><button class="primary">保存名称</button></div>
       </form>
     </dialog>
-    <nav class="work-tabs"  aria-label="工作标签页">
+    <nav class="work-tabs" aria-label="工作标签页">
       <button class="quiet add-tab" :disabled="tabs.length >= 30" aria-label="新建标签页" @click="add()">＋</button>
       <div class="strip">
         <div v-for="t in tabs" :key="t.id" class="sheet" :class="{current: t.id === active}">
-          <button class="quiet title" :title="t.title" @click="select(t)" @dblclick="rename(t)">{{ t.title }}{{ t.writing ? ' · 提交中' : t.busy ? ' · 执行中' : '' }}</button>
-          <button class="quiet" :aria-label="'关闭 ' + t.title" @click="remove(t)">×</button>
+          <button class="quiet title" :title="t.title" :aria-current="t.id === active ? 'page' : undefined" @click="select(t)" @dblclick="rename(t)">{{ t.title }}{{ t.writing ? ' · 提交中' : t.busy ? ' · 执行中' : '' }}</button>
+          <button class="quiet close-tab" :aria-label="'关闭 ' + t.title" @click="remove(t)">×</button>
         </div>
       </div>
     </nav>

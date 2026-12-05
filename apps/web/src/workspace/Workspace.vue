@@ -17,7 +17,7 @@ const tab = ref<'sql' | 'structure'>('sql');
 const workspace = ref(0);
 const {
   more, refreshCatalog, connectionId, connection, availableSchemas, schema, search, objects, structure,
-  browsing, saving, modal, editing, clearPassword, form, resetWorkspace, chooseConnection,
+  browsing, searchWaiting, showSearchLoading, searchAnnouncement, saving, modal, editing, clearPassword, form, resetWorkspace, chooseConnection,
   refreshObjects, selectObject, configure, changeEngine, save, test, removeConnection,
 } = useConnections(item, connections, () => {
   workspace.value++;
@@ -64,25 +64,28 @@ function useSql(value: string) { sql.value = value; tab.value = 'sql'; }
   </div>
   <main class="workspace">
     <aside class="navigator" aria-label="数据库导航">
-      <div class="pane-heading"><h1>数据库</h1><button class="quiet" @click="configure()">＋ 新建连接</button></div>
+      <div class="pane-heading"><h1>数据库</h1><button class="quiet new-connection" @click="configure()"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建连接</button></div>
       <div class="navigation-controls">
-        <label>连接<select aria-label="连接" :value="connectionId" @change="chooseConnection(($event.target as HTMLSelectElement).value)">
-          <option value="">选择数据库连接</option>
-          <option v-for="item in connections" :key="item.id" :value="item.id">{{ item.name }} · {{ names[item.engine] }}</option>
-        </select></label>
-        <div v-if="connection" class="actions">
-          <button class="quiet" @click="configure(connection)">编辑连接</button>
-          <button class="quiet" @click="test">测试连接</button>
+        <div class="connection-row">
+          <label>连接<select aria-label="连接" :value="connectionId" @change="chooseConnection(($event.target as HTMLSelectElement).value)">
+            <option value="">选择数据库连接</option>
+            <option v-for="item in connections" :key="item.id" :value="item.id">{{ item.name }} · {{ names[item.engine] }}</option>
+          </select></label>
+          <div v-if="connection" class="actions connection-actions">
+            <button type="button" class="quiet connection-icon" aria-label="编辑连接" title="编辑连接" @click="configure(connection)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6 4 4M4 20l4.5-1 10-10a2.8 2.8 0 0 0-4-4l-10 10Z"/></svg></button>
+            <button type="button" class="quiet connection-icon" aria-label="测试连接" title="测试连接" @click="test"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-6 6v4M9 21h6"/></svg></button>
+          </div>
         </div>
         <label v-if="availableSchemas.length">数据库 / Schema<select v-model="schema" @change="resetWorkspace(); refreshObjects()">
-          <option v-for="item in availableSchemas" :key="item">{{ item }}</option>
+          <option v-for="item in availableSchemas" :key="item" :value="item">{{ item }}</option>
         </select></label>
-        <form v-if="schema" class="search" @submit.prevent="refreshObjects()">
+        <form v-if="schema" class="search" role="search" @submit.prevent="refreshObjects()">
           <input v-model="search" aria-label="搜索对象" type="search" maxlength="128" placeholder="筛选表和视图" />
-          <button class="quiet" aria-label="应用筛选">筛选</button>
-          <button type="button" class="quiet" @click="refreshCatalog">刷新</button>
+          <button type="button" class="quiet search-icon" aria-label="刷新" title="刷新对象列表" @click="refreshCatalog"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9M3 4v5h5M4 13a8 8 0 0 0 14 5l3-3M21 20v-5h-5"/></svg></button>
         </form>
       </div>
+      <div v-if="schema" class="search-feedback" aria-hidden="true">{{ searchWaiting ? '输入结束后自动筛选' : showSearchLoading ? '正在更新对象列表…' : '' }}</div>
+      <p class="visually-hidden" role="status" aria-atomic="true">{{ searchAnnouncement }}</p>
       <ObjectList v-if="schema && active" :objects="objects" :selected="structure?.name" :busy="browsing"
         :more="more" @select="selectObject" @next="refreshObjects(true)" />
     </aside>
@@ -93,18 +96,18 @@ function useSql(value: string) { sql.value = value; tab.value = 'sql'; }
           <button v-if="structure" :class="{ active: tab === 'structure' }" @click="tab = 'structure'">{{ structure.name }}</button>
         </div>
         <button v-if="item.busy && !submitting" class="quiet danger" @click="cancel">取消查询</button>
-        <button v-if="tab === 'sql'" class="primary"  :disabled="!schema || !sql.trim() || item.busy" @click="execute()">{{ item.busy ? '执行中…' : '执行 SQL' }}</button>
+        <button v-if="tab === 'sql'" class="primary execute-button" :disabled="!schema || !sql.trim() || item.busy" @click="execute()"><svg v-if="!item.busy" class="button-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>{{ item.busy ? '执行中…' : '执行 SQL' }}<kbd v-if="!item.busy">⌘/Ctrl ↵</kbd></button>
       </div>
       <div v-show="tab === 'sql'" class="query-area">
-        <SqlEditor v-if="mountedEditor" v-model="sql" :item="item" :connection="connection" :schemas="availableSchemas" :objects="objects" :active="active"  @execute="execute()" />
+        <SqlEditor v-if="mountedEditor" v-model="sql" :item="item" :connection="connection" :schemas="availableSchemas" :objects="objects" :active="active" @execute="execute()" />
         <QueryResult v-if="active" :result="result" :schema="schema" :evicted="item.evicted" />
       </div>
       <div v-if="active && tab === 'structure' && structure" class="structure">
         <h2>{{ structure.schema }}.{{ structure.name }}</h2>
-        <div class="table-scroll"><table><thead><tr><th>列</th><th>类型</th><th>允许空值</th><th>默认值</th></tr></thead>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="对象字段"><table><caption class="visually-hidden">对象字段</caption><thead><tr><th scope="col">列</th><th scope="col">类型</th><th scope="col">允许空值</th><th scope="col">默认值</th></tr></thead>
           <tbody><tr v-for="column in structure.columns" :key="column.name"><td>{{ column.name }}</td><td>{{ column.type }}</td><td>{{ column.nullable ? '是' : '否' }}</td><td>{{ column.defaultValue }}</td></tr></tbody></table></div>
         <h3>约束</h3><ul v-if="structure.constraints.length"><li v-for="entry in structure.constraints" :key="entry.name">{{ entry.name }} · {{ entry.kind }} {{ entry.definition }}</li></ul><p v-else class="empty">无约束</p>
-        <button v-if="!structure.ddl" class="quiet" @click="selectObject(structure, true)">查看索引和完整 DDL</button>
+        <button v-if="!structure.ddl" class="quiet structure-action" @click="selectObject(structure, true)">查看索引和完整 DDL</button>
         <template v-else>
         <h3>索引</h3><ul v-if="structure.indexes.length"><li v-for="entry in structure.indexes" :key="entry.name">{{ entry.name }} · {{ entry.definition }}</li></ul><p v-else class="empty">无索引</p>
         <h3>{{ structure.reconstructed ? '重建的 DDL' : 'DDL' }}</h3><pre>{{ structure.ddl }}</pre>
@@ -114,11 +117,11 @@ function useSql(value: string) { sql.value = value; tab.value = 'sql'; }
     <SqlChat :item="item" :key="workspace" :connection="connection" :schema="schema" :sql="sql" @use-sql="useSql" />
   </main>
 
-  <dialog ref="modal" @close="form.password = ''">
+  <dialog ref="modal" :aria-labelledby="'connection-title-' + item.id" @close="form.password = ''">
     <form class="connection-form" @submit.prevent="save">
-      <div class="dialog-heading"><h2>{{ editing ? '编辑连接' : '新建连接' }}</h2><button type="button" class="quiet" aria-label="关闭" @click="modal?.close()">×</button></div>
+      <div class="dialog-heading"><h2 :id="'connection-title-' + item.id">{{ editing ? '编辑连接' : '新建连接' }}</h2><button type="button" class="quiet dialog-close" aria-label="关闭连接设置" @click="modal?.close()">×</button></div>
       <p v-if="item.failed" class="dialog-error" role="alert">{{ item.notice }}</p>
-      <label>连接名称<input v-model="form.name" maxlength="100" required /></label>
+      <label>连接名称<input v-model="form.name" autofocus maxlength="100" required /></label>
       <label>数据库类型<select v-model="form.engine" @change="changeEngine"><option v-for="(name, engine) in names" :key="engine" :value="engine">{{ name }}</option></select></label>
       <label>主机<input v-model="form.host" required maxlength="255" placeholder="例如 db.example.com" /></label>
       <label>端口<input v-model.number="form.port" type="number" min="1" max="65535" required /></label>
@@ -131,9 +134,9 @@ function useSql(value: string) { sql.value = value; tab.value = 'sql'; }
       <div class="dialog-actions"><button v-if="editing" class="danger quiet" type="button" @click="removeConnection">删除连接</button><button class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存连接' }}</button></div>
     </form>
   </dialog>
-  <dialog ref="confirmation" @close="pending = undefined">
+  <dialog ref="confirmation" :aria-labelledby="'confirmation-title-' + item.id" @close="pending = undefined">
     <div v-if="pending" class="confirm-body">
-      <h2>确认执行 {{ pending.operation }}</h2><p>{{ pending.target }}</p>
+      <h2 :id="'confirmation-title-' + item.id">确认执行 {{ pending.operation }}</h2><p class="confirmation-target">{{ pending.target }}</p>
       <p>数据库将自动提交此语句。请核对目标和 SQL。</p><pre>{{ pending.sql }}</pre>
       <div class="dialog-actions"><button class="quiet" autofocus @click="confirmation?.close()">取消</button><button class="danger primary" @click="execute(true)">确认并执行</button></div>
     </div>

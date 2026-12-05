@@ -11,6 +11,7 @@
     "build:desktop": "esbuild apps/desktop/src/main.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/desktop/main.mjs && esbuild apps/desktop/src/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/desktop/preload.cjs",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --import tsx --test apps/server/test/*.test.ts",
+    "test:ui": "playwright test",
     "start": "node dist/server/index.mjs",
     "desktop": "electron .",
     "package:desktop": "npm run build && electron-builder"
@@ -24,6 +25,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.0.0",
     "@types/pg-cursor": "^2.0.0",
@@ -38,14 +40,39 @@
     "vue": "3.5.40",
     "vue-tsc": "^3.0.0"
   },
-  "overrides": { "rollup": "4.62.2" },
+  "overrides": {
+    "rollup": "4.62.2"
+  },
   "build": {
     "appId": "io.github.aidbconsole",
     "productName": "AI DB Console",
-    "directories": { "output": "out" },
+    "directories": {
+      "output": "out"
+    },
     "asar": false,
-    "files": ["dist/**/*", "package.json"],
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64"] }] },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] }
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
   }
 }

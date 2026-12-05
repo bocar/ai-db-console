@@ -14,9 +14,14 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
   let controller = new AbortController();
   let listController = new AbortController();
   let searchTimer: ReturnType<typeof setTimeout>;
+  let loadingTimer: ReturnType<typeof setTimeout>;
+  const searchWaiting = ref(false);
+  const showSearchLoading = ref(false);
+  const searchAnnouncement = ref('');
   onUnmounted(() => {
     context++;
     clearTimeout(searchTimer);
+    clearTimeout(loadingTimer);
     controller.abort();
     listController.abort();
   });
@@ -32,6 +37,7 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
   const clearPassword = ref(false);
   const form = ref<ConnectionInput>(newConnection());
   let context = 0;
+  let resetting = false;
   let objectRequest = 0;
   let structureRequest = 0;
 
@@ -42,13 +48,19 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
   function resetWorkspace() {
     context++;
     clearTimeout(searchTimer);
+    clearTimeout(loadingTimer);
     controller.abort();
     listController.abort();
     controller = new AbortController();
     more.value = false;
     browsing.value = false;
+    searchWaiting.value = false;
+    showSearchLoading.value = false;
+    searchAnnouncement.value = '';
     structure.value = undefined;
+    resetting = true;
     search.value = '';
+    resetting = false;
     objects.value = [];
     onReset();
   }
@@ -91,21 +103,33 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
   }
 
   watch(search, () => {
+    if (resetting) return;
     clearTimeout(searchTimer);
+    clearTimeout(loadingTimer);
     listController.abort();
     objectRequest++;
     more.value = false;
-    searchTimer = setTimeout(() => void refreshObjects(), 250);
+    browsing.value = true;
+    searchWaiting.value = true;
+    showSearchLoading.value = false;
+    if (search.value) searchTimer = setTimeout(() => void refreshObjects(), 250);
+    else void refreshObjects();
   }, { flush: 'sync' });
 
   async function refreshObjects(append = false) {
     clearTimeout(searchTimer);
+    clearTimeout(loadingTimer);
+    searchWaiting.value = false;
+    showSearchLoading.value = false;
     listController.abort();
     listController = new AbortController();
-    if (!connection.value || !schema.value) return;
+    if (!connection.value || !schema.value) { browsing.value = false; return; }
     const revision = context;
     const request = ++objectRequest;
     browsing.value = true;
+    if (!append) loadingTimer = setTimeout(() => {
+      if (request === objectRequest) showSearchLoading.value = true;
+    }, 200);
     try {
       const found = await api<DbObject[]>(`${path(connectionId.value)}/objects?${new URLSearchParams({ schema: schema.value, search: search.value, offset: String(append ? objects.value.length : 0) })}`,
         'GET', undefined, connection.value.revision, listController.signal);
@@ -113,9 +137,18 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
         more.value = found.length === 200;
         if (append) objects.value.push(...found);
         else objects.value = found;
+        searchAnnouncement.value = objects.value.length
+          ? append ? `已加载 ${objects.value.length} 项` : `本次返回 ${found.length} 项`
+          : '没有匹配的表或视图';
       }
     } catch (reason) { if (revision === context && request === objectRequest) alertError(reason); }
-    finally { if (request === objectRequest) browsing.value = false; }
+    finally {
+      if (request === objectRequest) {
+        clearTimeout(loadingTimer);
+        showSearchLoading.value = false;
+        browsing.value = false;
+      }
+    }
   }
 
   async function selectObject(item: DbObject, full = false) {
@@ -200,7 +233,7 @@ export function useConnections(tab: Tab, connections: Ref<ConnectionSummary[]>, 
 
   return {
     more, refreshCatalog, connectionId, connection, availableSchemas, schema, search, objects, structure,
-    browsing, saving, modal, editing, clearPassword, form, resetWorkspace, chooseConnection,
+    browsing, searchWaiting, showSearchLoading, searchAnnouncement, saving, modal, editing, clearPassword, form, resetWorkspace, chooseConnection,
     refreshObjects, selectObject, configure, changeEngine, save, test, removeConnection,
   };
 }

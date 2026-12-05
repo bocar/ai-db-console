@@ -58,6 +58,8 @@ npm install --prefix /absolute/path/to/application-data/drivers dmdb
 ```sh
 npm run typecheck
 npm test
+npx playwright install chromium
+npm run test:ui
 npm run build
 ```
 

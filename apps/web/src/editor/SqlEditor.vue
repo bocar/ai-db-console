@@ -18,7 +18,8 @@ let instance: editor.IStandaloneCodeEditor | undefined;
 onMounted(() => {
   self.MonacoEnvironment = { getWorker: () => new Worker() };
   editor.defineTheme('workbench', { base: 'vs', inherit: true, rules: [], colors: {
-    'editor.background': '#fffef9', 'editorLineNumber.foreground': '#777e75', 'editor.lineHighlightBackground': '#eef1eb',
+    'editor.background': '#ffffff', 'editorLineNumber.foreground': '#a2adbf', 'editorLineNumber.activeForeground': '#315ed8',
+    'editor.lineHighlightBackground': '#f2f5fa', 'editor.selectionBackground': '#dfe8ff', 'editorCursor.foreground': '#315ed8',
   } });
   instance = editor.create(host.value!, { value: value.value, language: 'sql', theme: 'workbench', automaticLayout: true,
     quickSuggestions: { other: true, comments: false, strings: false }, quickSuggestionsDelay: 12,

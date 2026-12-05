@@ -6,3 +6,5 @@ out/
 data/
 *.log
 .playwright-mcp/
+test-results/
+playwright-report/

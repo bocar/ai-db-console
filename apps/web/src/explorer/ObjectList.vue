@@ -16,16 +16,15 @@ function move() {
 watch(() => props.objects, () => { scroll.value = 0; if (host.value) host.value.scrollTop = 0; });
 </script>
 <template>
-  <div class="object-list" ref="host" @scroll="move">
+  <div class="object-list" ref="host" role="region" aria-label="数据库对象列表" tabindex="0" :aria-busy="busy" @scroll="move">
     <p v-if="!busy && !objects.length" class="empty">没有匹配的表或视图。</p>
     <div :style="{height: objects.length * height + 'px', position: 'relative'}">
       <div :style="{position: 'absolute', width: '100%', top: start * height + 'px'}">
-        <button v-for="item in visible" :key="item.name" :style="{height: height+'px'}" :class="{ chosen: selected === item.name }" @click="emit('select', item)">
-          <span class="object-icon">{{ item.kind === 'view' ? '◫' : '⊞' }}</span><span>{{ item.name }}</span>
+        <button v-for="item in visible" :key="item.name" class="object-row" :style="{height: height+'px'}" :class="{ chosen: selected === item.name }" @click="emit('select', item)">
+          <svg class="object-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/><path v-if="item.kind === 'view'" d="M15 9v11"/></svg><span>{{ item.name }}</span><small>{{ item.kind === 'view' ? '视图' : '表' }}</small>
         </button>
       </div>
     </div>
-    <p v-if="busy" class="empty">加载对象…</p>
-    <button v-else-if="more" @click="emit('next')">加载更多</button>
+    <button v-if="more && !busy" @click="emit('next')">加载更多</button>
   </div>
 </template>
