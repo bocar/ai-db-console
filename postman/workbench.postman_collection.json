@@ -1,0 +1,34 @@
+{
+  "info": {
+    "name": "AI DB Console local smoke test",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://127.0.0.1:8080" }, { "key": "adminPassword", "value": "" }],
+  "item": [
+    {
+      "name": "登录单管理员工作台",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/login",
+        "body": { "mode": "raw", "raw": "{\"password\":\"{{adminPassword}}\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Administrator session created', () => pm.response.to.have.status(200));", "pm.test('Session cookie is HTTP only', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('HttpOnly'));" ] } }]
+    },
+    {
+      "name": "读取连接列表",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/connections" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Connection list is readable', () => pm.response.to.have.status(200));", "pm.test('Password values are absent', () => { for (const row of pm.response.json()) { pm.expect(row).to.not.have.property('password'); pm.expect(row).to.not.have.property('secret'); } });"] } }]
+    },
+    {
+      "name": "注销管理员会话",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/logout" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Logout expires the cookie', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('Max-Age=0'));"] } }]
+    },
+    {
+      "name": "注销后读取连接列表",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/connections" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Connection list requires a session', () => pm.response.to.have.status(401));"] } }]
+    }
+  ]
+}
